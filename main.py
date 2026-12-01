@@ -171,22 +171,56 @@ def main(page: ft.Page):
                 real_password = str(user_data.get("pwd", ""))
                 if real_password == "" or real_password != pwd:
                     err_txt.value = "🔒 தவறான Password! அந்த ஐடியின் சரியான பாஸ்வேர்ட் தேவை."
-                    page.update()
-                    return
-                save_p(user_data)
-                notify_user(f"✅ @{uname} கணக்கில் லாகின் ஆகிவிட்டது!")
-                load_main_app()
+    def open_comments(pid, post_owner):
+        c_list = ft.Column(scroll=ft.ScrollMode.AUTO, height=220, spacing=8)
 
-        saved = cs.get("saved_accs") or {}
-        quick_logins = []
-        if saved:
-            quick_logins.append(ft.Text(f"சேமிக்கப்பட்ட கணக்குகள் ({len(saved)}/4):", size=12, color=ft.Colors.GREY))
-            for k, v in saved.items():
-                quick_logins.append(
-                    ft.ListTile(
-                        leading=avt(v.get("dp", ""), "", k, 18),
-                        title=ft.Text(f"@{k}", weight=ft.FontWeight.BOLD),
-                        trailing=ft.ElevatedButton("Open", on_click=lambda e, uk=k: (cs.set("act", uk), load_main_app()))
+        def load_c():
+            c_list.controls.clear()
+            cdata = fb_get(f"posts/{pid}/comments") or {}
+
+            if not cdata or not isinstance(cdata, dict):
+                c_list.controls.append(
+                    ft.Text("இன்னும் கமெண்ட்கள் இல்லை.", size=12, color=ft.Colors.GREY)
+                )
+            else:
+                for _, cm in cdata.items():
+                    if isinstance(cm, dict):
+                        c_list.controls.append(
+                            ft.Container(
+                                content=ft.Text(
+                                    f"💬 @{cm.get('u', 'user')}: {cm.get('txt', '')}",
+                                    size=13
+                                ),
+                                bgcolor=ft.Colors.GREY_100,
+                                padding=8,
+                                border_radius=8
+                            )
+                        )
+            page.update()
+
+        c_input = ft.TextField(hint_text="கமெண்ட் எழுதுங்கள்...", expand=True, text_size=13)
+
+        def send_c(e):
+            if c_input.value.strip():
+                me = get_p()["uname"]
+                fb_post(f"posts/{pid}/comments", {
+                    "u": me,
+                    "txt": c_input.value.strip(),
+                    "time": time.time()
+                })
+                fb_post("notifications", {
+                    "to": post_owner,
+                    "msg": f"💬 @{me} உங்கள் போஸ்டில் கமெண்ட் செய்தார்.",
+                    "time": time.time()
+                })
+                c_input.value = ""
+                load_c()
+
+        load_c()
+        dlg("💬 கமெண்ட்கள்", ft.Column([
+            c_list,
+            ft.Row([c_input, ft.IconButton(ft.Icons.SEND, on_click=send_c)])
+        ], tight=True, width=300))
                     )
                 )
 
